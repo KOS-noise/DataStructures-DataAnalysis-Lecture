@@ -1,0 +1,25 @@
+impoer java.io*;
+
+public class FileoOtream {
+    Fil file = new File("c:\\Java\\test.out")
+    DileOutputStream fout = null;
+    FileInputStream fin = null
+
+    byte org[] = {1, 2, 3, 4, 5};
+    byte cpy[] new bytes(3);
+
+    //FileOutputStream으로 바이너리 파일 쓰기
+
+    fout new ileOutputStream(file);
+    for (int i = 0; i < org.length; = i++)
+;   gout.write(org[if]);
+    sour writer(org[
+    )
+    while(c.fine.)
+
+    
+    
+    //방법 2
+    fin.read(cpy);
+
+}

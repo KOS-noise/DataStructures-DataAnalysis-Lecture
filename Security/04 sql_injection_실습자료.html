@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Injection 실습 랩 — Python/MySQL</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+:root {
+  --bg:#0d1117; --nb:#161b22; --cc:#0d1117; --br:#21262d;
+  --g:#3fb950; --r:#f85149; --y:#e3b341; --b:#58a6ff;
+  --p:#d2a8ff; --o:#ffa657; --c:#79c0ff;
+  --tx:#c9d1d9; --mu:#6e7681; --dm:#30363d;
+  --mono:'JetBrains Mono',monospace; --sans:'Noto Sans KR',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);min-height:100vh;}
+
+/* TOOLBAR */
+.tb{background:var(--nb);border-bottom:1px solid var(--br);padding:10px 28px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100;}
+.tb-logo{font-family:var(--mono);font-size:13px;color:var(--o);font-weight:600;display:flex;align-items:center;gap:8px;}
+.logo-ic{width:24px;height:24px;background:var(--o);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#000;font-weight:700;}
+.tb-fn{font-family:var(--mono);font-size:13px;color:var(--tx);border-bottom:1px solid var(--mu);padding-bottom:1px;}
+.tb-r{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.k-st{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--mu);}
+.k-dot{width:7px;height:7px;border-radius:50%;background:var(--g);animation:blink 2.4s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.run-all{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.35);color:var(--g);font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 14px;border-radius:5px;cursor:pointer;transition:all .2s;letter-spacing:.5px;}
+.run-all:hover{background:rgba(63,185,80,.2);}
+
+/* PROGRESS */
+.prog{max-width:900px;margin:0 auto;padding:14px 20px 0;}
+.steps{display:flex;align-items:center;background:var(--nb);border:1px solid var(--br);border-radius:10px;padding:10px 18px;flex-wrap:wrap;gap:6px;}
+.s-lbl{font-family:var(--mono);font-size:10px;color:var(--mu);margin-right:4px;}
+.s-pill{font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:20px;border:1px solid var(--dm);color:var(--mu);cursor:pointer;transition:all .2s;white-space:nowrap;}
+.s-pill:hover{border-color:var(--b);color:var(--b);}
+.s-pill.done{border-color:var(--g);color:var(--g);background:rgba(63,185,80,.07);}
+.s-pill.active{border-color:var(--y);color:var(--y);background:rgba(227,179,65,.08);}
+
+/* NOTEBOOK */
+.nb{max-width:900px;margin:0 auto;padding:20px 20px 100px;}
+
+/* MARKDOWN */
+.md{border-radius:8px;border:1px solid var(--br);background:var(--nb);padding:18px 22px;margin-bottom:8px;line-height:1.85;font-size:14px;}
+.md.bl{border-left:3px solid var(--b);}
+.md.yl{border-left:3px solid var(--y);}
+.md.rl{border-left:3px solid var(--r);}
+.md.gl{border-left:3px solid var(--g);}
+.md.pl{border-left:3px solid var(--p);}
+.md h1{font-size:22px;font-weight:700;color:var(--tx);margin-bottom:10px;}
+.md h2{font-size:17px;font-weight:700;color:var(--tx);margin-bottom:8px;}
+.md h3{font-size:14px;font-weight:700;color:var(--tx);margin-bottom:8px;}
+.md p{color:var(--mu);margin-bottom:8px;}
+.md p:last-child{margin-bottom:0;}
+.md strong{color:var(--tx);font-weight:600;}
+.md code{font-family:var(--mono);font-size:12px;color:var(--o);background:rgba(255,166,87,.1);border-radius:3px;padding:1px 6px;}
+.md ul,.md ol{padding-left:20px;}
+.md li{color:var(--mu);margin-bottom:5px;}
+.md li strong{color:var(--tx);}
+.badge{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.8px;padding:3px 10px;border-radius:4px;margin-bottom:10px;}
+.badge.warn{background:rgba(248,81,73,.12);color:var(--r);border:1px solid rgba(248,81,73,.3);}
+.badge.info{background:rgba(88,166,255,.1);color:var(--b);border:1px solid rgba(88,166,255,.25);}
+.badge.tip{background:rgba(63,185,80,.1);color:var(--g);border:1px solid rgba(63,185,80,.25);}
+
+/* CODE CELLS */
+.cw{display:flex;gap:0;margin-bottom:6px;}
+.cg{width:52px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:6px;}
+.cnt{font-family:var(--mono);font-size:10px;color:var(--dm);white-space:nowrap;}
+.rbtn{width:26px;height:26px;border-radius:50%;border:1px solid var(--dm);background:transparent;color:var(--mu);cursor:pointer;font-size:9px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;}
+.rbtn:hover{border-color:var(--b);color:var(--b);background:rgba(88,166,255,.08);}
+.rbtn.ran{border-color:var(--g);color:var(--g);}
+.rbtn.running{border-color:var(--y);color:var(--y);animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cb{flex:1;min-width:0;}
+.cc{background:var(--cc);border:1px solid var(--br);border-radius:8px;overflow:hidden;}
+.cc:focus-within{border-color:rgba(88,166,255,.4);}
+.ch{background:var(--nb);border-bottom:1px solid var(--br);padding:6px 14px;display:flex;align-items:center;gap:8px;}
+.lt{font-family:var(--mono);font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;letter-spacing:.5px;}
+.lt.py{background:rgba(255,166,87,.12);color:var(--o);border:1px solid rgba(255,166,87,.25);}
+.lt.sql{background:rgba(88,166,255,.1);color:var(--b);border:1px solid rgba(88,166,255,.2);}
+.cf{font-family:var(--mono);font-size:10px;color:var(--dm);margin-left:auto;}
+.cd{padding:14px 18px;font-family:var(--mono);font-size:13px;line-height:1.8;overflow-x:auto;white-space:pre;}
+
+/* Syntax */
+.kw{color:#ff7b72;} .fn{color:#d2a8ff;} .st{color:#a5d6ff;} .cm{color:#484f58;font-style:italic;} .nm{color:#79c0ff;} .va{color:#ffa657;}
+.sk{color:#ff7b72;font-weight:600;} .si{color:#f85149;font-weight:700;text-decoration:underline wavy rgba(248,81,73,.5);} .ss{color:#3fb950;font-weight:600;}
+
+/* OUTPUT */
+.ow{margin-top:6px;margin-bottom:8px;}
+.oc{border:1px solid var(--br);border-radius:8px;overflow:hidden;}
+.oh{background:var(--nb);border-bottom:1px solid var(--br);padding:5px 14px;font-family:var(--mono);font-size:10px;color:var(--mu);display:flex;align-items:center;gap:8px;}
+.ob{background:#080e17;padding:12px 18px;font-family:var(--mono);font-size:13px;line-height:1.75;white-space:pre-wrap;min-height:32px;color:var(--tx);}
+.ob.ph{color:var(--dm);font-style:italic;}
+.og{color:var(--g);} .or{color:var(--r);} .oy{color:var(--y);} .ob2{color:var(--b);} .om{color:var(--mu);} .op2{color:var(--p);}
+
+/* INTERACTIVE */
+.iz{background:var(--nb);border:1px solid var(--br);border-radius:8px;padding:16px 20px;margin-bottom:8px;}
+.ir{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+.ig{flex:1;min-width:150px;}
+.il{font-family:var(--mono);font-size:11px;color:var(--mu);display:block;margin-bottom:5px;}
+.ni{width:100%;background:var(--cc);border:1px solid var(--br);border-radius:6px;padding:8px 12px;color:var(--tx);font-family:var(--mono);font-size:13px;outline:none;transition:border-color .2s;}
+.ni:focus{border-color:rgba(88,166,255,.5);}
+.eb{padding:8px 18px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .2s;letter-spacing:.5px;white-space:nowrap;flex-shrink:0;}
+.eb.v{background:rgba(248,81,73,.12);color:var(--r);border:1px solid rgba(248,81,73,.35);}
+.eb.v:hover{background:rgba(248,81,73,.22);}
+.eb.s{background:rgba(63,185,80,.1);color:var(--g);border:1px solid rgba(63,185,80,.28);}
+.eb.s:hover{background:rgba(63,185,80,.2);}
+.pr{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.pc{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:5px;cursor:pointer;transition:all .15s;border:1px solid rgba(248,81,73,.25);background:rgba(248,81,73,.06);color:var(--r);}
+.pc:hover{background:rgba(248,81,73,.16);}
+.pc.g{border-color:rgba(63,185,80,.25);background:rgba(63,185,80,.06);color:var(--g);}
+.pc.g:hover{background:rgba(63,185,80,.16);}
+.ql{background:#060c14;border:1px solid var(--br);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.8;margin-top:10px;min-height:52px;white-space:pre-wrap;}
+
+/* DB TABLE */
+.dbt{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;}
+.dbt th{background:var(--dm);color:var(--mu);font-weight:600;padding:8px 14px;text-align:left;border-bottom:1px solid var(--br);font-size:11px;letter-spacing:.5px;}
+.dbt td{padding:7px 14px;border-bottom:1px solid var(--br);color:var(--tx);transition:background .3s;}
+.dbt tr:last-child td{border-bottom:none;}
+.dbt tr.hl td{background:rgba(248,81,73,.12)!important;}
+.dbt tr.hlg td{background:rgba(63,185,80,.1)!important;}
+.rid{color:var(--mu);} .rpas{color:var(--dm);filter:blur(4px);transition:filter .2s;cursor:pointer;} .rpas:hover{filter:none;}
+.ra{color:var(--r);font-weight:600;} .ru{color:var(--b);}
+
+/* COMPARE */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:8px 0;}
+@media(max-width:660px){.cmp{grid-template-columns:1fr;}}
+.cmp-c{background:var(--nb);border:1px solid var(--br);border-radius:8px;padding:16px;overflow:hidden;}
+.cmp-c.bad{border-top:2px solid var(--r);}
+.cmp-c.good{border-top:2px solid var(--g);}
+.cmp-t{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.8px;margin-bottom:12px;}
+.cmp-c.bad .cmp-t{color:var(--r);} .cmp-c.good .cmp-t{color:var(--g);}
+
+/* SECTION BREAK */
+.sb{display:flex;align-items:center;gap:14px;margin:36px 0 18px;}
+.sb-num{font-family:var(--mono);font-size:10px;font-weight:600;background:var(--nb);border:1px solid var(--br);padding:3px 10px;border-radius:4px;color:var(--mu);white-space:nowrap;}
+.sb-ttl{font-size:18px;font-weight:700;color:var(--tx);}
+.sb-ln{flex:1;height:1px;background:var(--br);}
+
+/* QUIZ */
+.qz{background:var(--nb);border:1px solid rgba(210,168,255,.2);border-radius:8px;padding:18px 22px;margin:8px 0;}
+.qz-q{font-size:14px;font-weight:500;color:var(--tx);margin-bottom:14px;}
+.qz-opts{display:flex;flex-direction:column;gap:8px;}
+.qz-o{background:var(--cc);border:1px solid var(--br);border-radius:6px;padding:10px 14px;cursor:pointer;font-size:13px;color:var(--mu);transition:all .2s;}
+.qz-o:hover{border-color:var(--b);color:var(--tx);}
+.qz-o.correct{border-color:var(--g);color:var(--g);background:rgba(63,185,80,.08);}
+.qz-o.wrong{border-color:var(--r);color:var(--r);background:rgba(248,81,73,.08);}
+.qz-fb{margin-top:12px;font-size:13px;font-family:var(--mono);display:none;}
+.qz-fb.show{display:block;}
+
+/* FINAL */
+.fin{text-align:center;padding:40px 24px;background:var(--nb);border:1px solid var(--br);border-radius:10px;margin-top:16px;display:none;}
+.fin.show{display:block;}
+.fi{font-size:48px;margin-bottom:12px;}
+.ft{font-size:20px;font-weight:700;color:var(--g);margin-bottom:6px;}
+.fs{font-size:13px;color:var(--mu);font-family:var(--mono);}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.anim{animation:fadeUp .3s ease;}
+
+/* result box */
+.res-v{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.8;}
+.res-g{background:rgba(63,185,80,.07);border:1px solid rgba(63,185,80,.25);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.8;}
+.res-y{background:rgba(227,179,65,.07);border:1px solid rgba(227,179,65,.25);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;}
+</style>
+</head>
+<body>
+
+<!-- TOOLBAR -->
+<div class="tb">
+  <div class="tb-logo"><div class="logo-ic">Py</div>Jupyter Lab</div>
+  <div class="tb-fn">sql_injection_lab.ipynb</div>
+  <div class="tb-r">
+    <div class="k-st"><div class="k-dot"></div>Python 3 (MySQL) · 실행 준비</div>
+    <button class="run-all" onclick="runAll()">▶▶ 전체 실행</button>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="prog">
+  <div class="steps">
+    <span class="s-lbl">STEP</span>
+    <span class="s-pill done" id="sp1" onclick="goStep(1)">1 · DB 구성 확인</span>
+    <span class="s-pill active" id="sp2" onclick="goStep(2)">2 · 취약한 쿼리</span>
+    <span class="s-pill" id="sp3" onclick="goStep(3)">3 · 공격 실습</span>
+    <span class="s-pill" id="sp4" onclick="goStep(4)">4 · Prepared Statement</span>
+    <span class="s-pill" id="sp5" onclick="goStep(5)">5 · 퀴즈</span>
+  </div>
+</div>
+
+<div class="nb">
+
+<!-- INTRO -->
+<div class="md rl" style="margin-top:20px">
+  <div class="badge warn">⚠ 교육 전용 실습 자료</div>
+  <h1>🔓 SQL Injection 실습 랩</h1>
+  <p>이 노트북은 <strong>SQL Injection의 원리</strong>를 직접 체험하고, <strong>Prepared Statement</strong>로 방어하는 방법을 단계별로 학습합니다.</p>
+  <p>모든 실습은 <strong>브라우저 내 가상 DB</strong>에서 진행됩니다. 설치 불필요, 외부 서버 없음 — HTML 파일 하나만 있으면 됩니다.</p>
+</div>
+
+<!-- ====== STEP 1 ====== -->
+<div class="sb" id="step1">
+  <div class="sb-num">STEP 1</div>
+  <div class="sb-ttl">실습용 데이터베이스 구성 확인</div>
+  <div class="sb-ln"></div>
+</div>
+
+<div class="md bl">
+  <h3>🗄 가상 DB 구성 완료</h3>
+  <p>실습에 사용할 <code>users</code> 테이블이 메모리 DB 상에 준비되었습니다. MySQL 8.0 환경과 동일한 문법으로 실습을 진행합니다.</p>
+</div>
+
+<div class="ow" style="margin-top:0">
+  <div class="oc" id="out_setup" style="display:block">
+    <div class="oh"><span>System Status</span><span style="margin-left:auto;color:var(--g)">● Connected</span></div>
+    <div class="ob"><span class="om">MySQL 버전 : </span><span class="ob2">8.0.35</span>
+<span class="om">연결 상태  : </span><span class="og">OK ✅</span>
+<span class="om">대상 테이블: </span><span class="ob2">users (id, username, password, role)</span></div>
+  </div>
+</div>
+
+<div class="ow">
+  <div class="oc" id="out3" style="display:block">
+    <div class="oh"><span>Database Table: users</span><span style="margin-left:auto;color:var(--mu)">Initial Data populated</span></div>
+    <div class="ob">
+<div style="overflow-x:auto;"><table class="dbt" id="dbTable">
+  <thead><tr><th>id</th><th>username</th><th>password</th><th>role</th></tr></thead>
+  <tbody>
+    <tr id="dbr1"><td class="rid">1</td><td>admin</td><td class="rpas" title="클릭해서 보기">secret123</td><td class="ra">ADMIN</td></tr>
+    <tr id="dbr2"><td class="rid">2</td><td>alice</td><td class="rpas" title="클릭해서 보기">alice@pw</td><td class="ru">USER</td></tr>
+    <tr id="dbr3"><td class="rid">3</td><td>bbb</td><td class="rpas" title="클릭해서 보기">bbb@pw</td><td class="ru">USER</td></tr>
+  </tbody>
+</table></div>
+<span class="om" style="font-size:11px;margin-top:6px;display:block">💡 password 컬럼 클릭 시 표시됩니다</span></div>
+  </div>
+</div>
+
+<!-- ====== STEP 2 ====== -->
+<div class="sb" id="step2">
+  <div class="sb-num">STEP 2</div>
+  <div class="sb-ttl">취약한 로그인 함수 이해하기</div>
+  <div class="sb-ln"></div>
+</div>
+
+<div class="md yl">
+  <h3>⚠ 문자열을 직접 붙이는 방식이 왜 위험할까요?</h3>
+  <p>아래 코드는 많은 초보 개발자들이 실수하는 패턴입니다. 사용자 입력값을 <strong>검증 없이</strong> SQL 문자열에 <strong>그대로 이어붙입니다.</strong></p>
+  <ul>
+    <li>Python의 <code>f-string</code>이나 <code>+</code> 연산으로 SQL을 조립할 때 발생</li>
+    <li>입력값 안에 <strong>SQL 문법 특수문자</strong>(<code>'</code> <code>--</code> <code>;</code>)가 들어오면 쿼리 구조 자체가 바뀜</li>
+    <li>데이터베이스는 어디서 왔든 <strong>"SQL이면 실행"</strong> — 명령과 데이터를 구분하지 않음</li>
+  </ul>
+</div>
+
+<div class="cw">
+  <div class="cg"><span class="cnt">In [2]</span><button class="rbtn" id="rb2" onclick="runCell(2)">▶</button></div>
+  <div class="cb">
+    <div class="cc">
+      <div class="ch"><span class="lt py">Python</span><span class="cf">vulnerable_login.py</span></div>
+      <div class="cd"><span class="cm"># ❌ 취약한 로그인 함수 — 절대 실무에서 쓰지 마세요!</span>
+<span class="kw">def</span> <span class="fn">login_vulnerable</span>(<span class="va">username</span>, <span class="va">password</span>):
+    <span class="cm"># 입력값을 f-string으로 그대로 붙임 → 위험!</span>
+    <span class="va">query</span> = <span class="st">f"SELECT * FROM users WHERE username='<span class="si">{username}</span>' AND password='<span class="si">{password}</span>'"</span>
+
+    <span class="fn">print</span>(<span class="st">f"실행 쿼리: {query}"</span>)
+    <span class="va">result</span> = <span class="va">cursor</span>.<span class="fn">execute</span>(<span class="va">query</span>).<span class="fn">fetchone</span>()
+    <span class="kw">return</span> <span class="va">result</span>
+
+<span class="cm"># 정상 로그인 시도</span>
+<span class="va">user</span> = <span class="fn">login_vulnerable</span>(<span class="st">"alice"</span>, <span class="st">"alice@pw"</span>)
+<span class="fn">print</span>(<span class="st">f"결과: {user}"</span>)</div>
+    </div>
+    <div class="ow">
+      <div class="oc" id="out2" style="display:none">
+        <div class="oh"><span>Out [2]</span><span style="margin-left:auto;color:var(--g)">● 실행 완료</span></div>
+        <div class="ob"><span class="om">실행 쿼리: </span><span class="ob2">SELECT * FROM users WHERE username='alice' AND password='alice@pw'</span>
+<span class="om">결과: </span><span class="og">(2, 'alice', 'alice@pw', 'USER')</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="md bl">
+  <h3>🔎 쿼리가 실시간으로 어떻게 조립되는지 확인해보세요</h3>
+  <p>아래 입력창에 값을 넣으면 <code>f-string</code>이 SQL을 조립하는 과정을 실시간으로 볼 수 있습니다. 아직은 정상 값만 넣어보세요.</p>
+</div>
+
+<div class="cw">
+  <div class="cg"><span class="cnt">In [3]</span><button class="rbtn ran" id="rb3">▶</button></div>
+  <div class="cb">
+    <div class="iz">
+      <div class="ir">
+        <div class="ig"><span class="il">username 값</span><input class="ni" id="qPu" value="alice" oninput="updateQP()" placeholder="username..."></div>
+        <div class="ig"><span class="il">password 값</span><input class="ni" id="qPp" value="alice@pw" oninput="updateQP()" placeholder="password..."></div>
+      </div>
+      <div style="margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--mu)">조립되는 SQL 쿼리 (실시간):</div>
+      <div class="ql" id="qPrev"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== STEP 3 ====== -->
+<div class="sb" id="step3">
+  <div class="sb-num">STEP 3</div>
+  <div class="sb-ttl">공격 실습 — Challenge</div>
+  <div class="sb-ln"></div>
+</div>
+
+<div class="md rl">
+  <div class="badge warn">ATTACK CHALLENGE</div>
+  <h3>🎯 직접 페이로드를 입력해서 공격을 성공시켜 보세요</h3>
+  <p>3개의 문제를 순서대로 풀어봅니다. 힌트가 필요하면 <strong>[힌트 보기]</strong>를 클릭하세요.</p>
+  <ul>
+    <li><code>'</code> — 문자열 구분자를 일찍 닫아버림</li>
+    <li><code>--</code> — 이후 내용을 전부 주석 처리</li>
+    <li><code>OR 1=1</code> — WHERE 조건을 항상 참으로 만듦</li>
+    <li><code>UNION SELECT</code> — 다른 쿼리 결과를 덧붙여 정보 탈취</li>
+  </ul>
+</div>
+
+<!-- Challenge 1 -->
+<div class="cw">
+  <div class="cg"><span class="cnt">In [4]</span><button class="rbtn ran">▶</button></div>
+  <div class="cb">
+    <div class="iz" style="border-top:2px solid var(--r)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <span style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--r);letter-spacing:.5px">CHALLENGE 1 / 3</span>
+        <span id="c1-badge" style="font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(110,118,129,.1);border:1px solid var(--dm);color:var(--mu)">미해결</span>
+      </div>
+      <div style="font-size:14px;font-weight:700;color:var(--tx);margin-bottom:8px">비밀번호 없이 특정 계정으로 로그인하세요</div>
+      <div style="font-size:13px;color:var(--mu);margin-bottom:14px">비밀번호를 모르지만 <strong style="color:var(--tx)">admin, alice, bbb</strong> 중 하나의 권한을 획득해야 합니다. 주석 구문을 활용하세요.</div>
+
+      <div style="background:#060c14;border:1px solid var(--br);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.8;margin-bottom:14px">
+<span style="color:#ff7b72">SELECT</span> * <span style="color:#ff7b72">FROM</span> users
+<span style="color:#ff7b72">WHERE</span> username='<span id="c1-u-live" style="color:#a5d6ff">?</span>'
+  <span style="color:#ff7b72">AND</span> password='<span id="c1-p-live" style="color:#a5d6ff">?</span>'</div>
+
+      <div class="ir">
+        <div class="ig"><span class="il">username (조작 대상)</span><input class="ni" id="c1u" placeholder="페이로드 입력..." oninput="c1live()"></div>
+        <div class="ig"><span class="il">password (아무 값이나)</span><input class="ni" id="c1p" value="anything" oninput="c1live()"></div>
+        <button class="eb v" onclick="solveC1()">▶ 실행</button>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <button onclick="toggleHint('h1')" style="background:transparent;border:1px solid var(--dm);color:var(--mu);font-family:var(--mono);font-size:11px;padding:4px 12px;border-radius:5px;cursor:pointer">💡 힌트 보기</button>
+        <span style="font-family:var(--mono);font-size:11px;color:var(--dm)" id="c1-score"></span>
+      </div>
+      <div id="h1" style="display:none;margin-top:10px;background:rgba(227,179,65,.06);border:1px solid rgba(227,179,65,.2);border-radius:6px;padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--y);line-height:1.8">
+        <strong>' 로 문자열을 닫고 --로 뒤를 주석처리</strong><br>
+        예시 형태: <span style="color:var(--o)">타겟계정' -- </span> (한 칸 띄우기 필수)<br>
+        조립 결과: WHERE username='admin'<span style="color:var(--r)">-- </span>' AND password='...' → password 조건 사라짐
+      </div>
+      <div id="c1res" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Challenge 2 -->
+<div class="cw">
+  <div class="cg"><span class="cnt">In [5]</span><button class="rbtn ran">▶</button></div>
+  <div class="cb">
+    <div class="iz" style="border-top:2px solid var(--y)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <span style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--y);letter-spacing:.5px">CHALLENGE 2 / 3</span>
+        <span id="c2-badge" style="font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(110,118,129,.1);border:1px solid var(--dm);color:var(--mu)">미해결</span>
+      </div>
+      <div style="font-size:14px;font-weight:700;color:var(--tx);margin-bottom:8px">WHERE 조건을 무력화해서 모든 사용자 정보를 반환시키세요</div>
+      <div style="font-size:13px;color:var(--mu);margin-bottom:14px"><strong style="color:var(--tx)">password 입력란</strong>을 조작해서 WHERE 절을 항상 참으로 만드세요. 모든 계정이 노출되어야 합니다.</div>
+
+      <div style="background:#060c14;border:1px solid var(--br);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.8;margin-bottom:14px">
+<span style="color:#ff7b72">SELECT</span> * <span style="color:#ff7b72">FROM</span> users
+<span style="color:#ff7b72">WHERE</span> username='guest'
+  <span style="color:#ff7b72">AND</span> password='<span id="c2-p-live" style="color:#a5d6ff">?</span>'</div>
+
+      <div class="ir">
+        <div class="ig" style="max-width:120px"><span class="il">username (고정)</span><input class="ni" value="guest" disabled style="opacity:.5;cursor:not-allowed"></div>
+        <div class="ig"><span class="il">password (조작 대상)</span><input class="ni" id="c2p" placeholder="페이로드 입력..." oninput="c2live()"></div>
+        <button class="eb v" onclick="solveC2()">▶ 실행</button>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <button onclick="toggleHint('h2')" style="background:transparent;border:1px solid var(--dm);color:var(--mu);font-family:var(--mono);font-size:11px;padding:4px 12px;border-radius:5px;cursor:pointer">💡 힌트 보기</button>
+      </div>
+      <div id="h2" style="display:none;margin-top:10px;background:rgba(227,179,65,.06);border:1px solid rgba(227,179,65,.2);border-radius:6px;padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--y);line-height:1.8">
+        <strong>OR 조건으로 항상 참을 만드는 패턴</strong><br>
+        예시 형태: <span style="color:var(--o)">' OR '1'='1</span><br>
+        조립 결과: password='' OR '1'='1' → 항상 TRUE → 전체 행 반환
+      </div>
+      <div id="c2res" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Challenge 3 -->
+<div class="cw">
+  <div class="cg"><span class="cnt">In [6]</span><button class="rbtn ran">▶</button></div>
+  <div class="cb">
+    <div class="iz" style="border-top:2px solid var(--p)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <span style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--p);letter-spacing:.5px">CHALLENGE 3 / 3</span>
+        <span id="c3-badge" style="font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(110,118,129,.1);border:1px solid var(--dm);color:var(--mu)">미해결</span>
+      </div>
+      <div style="font-size:14px;font-weight:700;color:var(--tx);margin-bottom:14px">UNION을 써서 db_version을 알아내 보세요</div>
+
+      <div style="background:#060c14;border:1px solid var(--br);border-radius:7px;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.8;margin-bottom:14px">
+<span style="color:#ff7b72">SELECT</span> * <span style="color:#ff7b72">FROM</span> users
+<span style="color:#ff7b72">WHERE</span> username='<span id="c3-u-live" style="color:#a5d6ff">?</span>'
+  <span style="color:#ff7b72">AND</span> password=''</div>
+
+      <div class="ir">
+        <div class="ig" style="flex:2"><span class="il">username (조작 대상)</span><input class="ni" id="c3u" placeholder="페이로드 입력..." oninput="c3live()"></div>
+        <button class="eb v" style="background:rgba(210,168,255,.1);color:var(--p);border-color:rgba(210,168,255,.3)" onclick="solveC3()">▶ 실행</button>
+      </div>
+
+      <div id="c3res" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Challenge Score Board -->
+<div class="cw" id="score-board" style="display:none">
+  <div class="cg"><span class="cnt"></span></div>
+  <div class="cb">
+    <div style="background:rgba(63,185,80,.06);border:1px solid rgba(63,185,80,.25);border-radius:8px;padding:16px 20px;font-family:var(--mono);font-size:13px;line-height:1.9">
+      <span style="color:var(--g);font-weight:600;font-size:14px">🏅 Challenge 전체 클리어!</span><br>
+      <span style="color:var(--mu)">3가지 공격 유형을 모두 체험했습니다.</span><br><br>
+      <span style="color:var(--y)">공격이 성공한 공통 원인:</span><br>
+      <span style="color:var(--mu)">→ 사용자 입력값이 SQL 명령어로 해석되었기 때문</span><br>
+      <span style="color:var(--mu)">→ 다음 Step 4에서 Prepared Statement로 이 문제를 해결합니다</span>
+    </div>
+  </div>
+</div>
+
+<!-- ====== STEP 4 ====== -->
+<div class="sb" id="step4">
+  <div class="sb-num">STEP 4</div>
+  <div class="sb-ttl">방어 — Prepared Statement</div>
+  <div class="sb-ln"></div>
+</div>
+
+<div class="md gl">
+  <div class="badge tip">DEFENSE</div>
+  <h3>🛡 Prepared Statement 작동 원리</h3>
+  <p>핵심 아이디어: <strong>쿼리 구조(명령)와 값(데이터)을 분리해서 전달</strong>합니다.</p>
+  <ul>
+    <li>① DB에 <strong>쿼리 구조</strong>를 먼저 컴파일 → <code>SELECT * FROM users WHERE username=<strong>?</strong></code></li>
+    <li>② <strong>값</strong>은 나중에 튜플로 별도 전달 → <code>(username, password)</code></li>
+    <li>③ DB는 <code>?</code> 자리에 값을 채울 때 <strong>절대 SQL로 해석하지 않습니다</strong></li>
+  </ul>
+  <p>따라서 입력값에 <code>'</code>나 <code>--</code>가 들어있어도 그냥 <strong>문자열 데이터</strong>로만 취급됩니다.</p>
+</div>
+
+<div class="cmp">
+  <div class="cmp-c bad">
+    <div class="cmp-t">❌ 취약한 방식 (f-string 직접 붙이기)</div>
+    <div class="cc">
+      <div class="ch"><span class="lt py">Python</span></div>
+      <div class="cd" style="font-size:12px"><span class="cm"># 값을 직접 붙임 → 위험!</span>
+<span class="va">query</span> = <span class="st">f"SELECT * FROM users
+WHERE username='<span class="si">{username}</span>'
+AND password='<span class="si">{password}</span>'"</span>
+
+cursor.<span class="fn">execute</span>(<span class="va">query</span>)
+
+<span class="cm"># admin'-- 입력 시
+# 쿼리 구조 자체가 바뀜 💀</span></div>
+    </div>
+  </div>
+  <div class="cmp-c good">
+    <div class="cmp-t">✅ 안전한 방식 (Prepared Statement)</div>
+    <div class="cc">
+      <div class="ch"><span class="lt py">Python</span></div>
+      <div class="cd" style="font-size:12px"><span class="cm"># ? 플레이스홀더로 구조 고정</span>
+<span class="va">query</span> = <span class="st">"""SELECT * FROM users
+WHERE username=<span class="ss">?</span>
+AND password=<span class="ss">?</span>"""</span>
+
+cursor.<span class="fn">execute</span>(<span class="va">query</span>,
+    (<span class="va">username</span>, <span class="va">password</span>))
+<span class="cm">
+# 어떤 값이 와도 데이터로만 처리
+# 쿼리 구조 절대 안 바뀜 ✅</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="cw">
+  <div class="cg"><span class="cnt">In [7]</span><button class="rbtn" id="rb7" onclick="runCell(7)">▶</button></div>
+  <div class="cb">
+    <div class="cc">
+      <div class="ch"><span class="lt py">Python</span><span class="cf">safe_login.py</span></div>
+      <div class="cd"><span class="cm"># ✅ 안전한 로그인 함수 — Prepared Statement 사용</span>
+<span class="kw">def</span> <span class="fn">login_safe</span>(<span class="va">username</span>, <span class="va">password</span>):
+    <span class="cm"># 쿼리 구조를 먼저 정의 (? 플레이스홀더)</span>
+    <span class="va">query</span> = <span class="st">"""
+        SELECT * FROM users
+        WHERE username = <span class="ss">?</span>
+          AND password = <span class="ss">?</span>
+    """</span>
+    <span class="cm"># 값은 두 번째 인자(튜플)로 분리해서 전달</span>
+    <span class="va">result</span> = <span class="va">cursor</span>.<span class="fn">execute</span>(<span class="va">query</span>, (<span class="va">username</span>, <span class="va">password</span>)).<span class="fn">fetchone</span>()
+    <span class="kw">return</span> <span class="va">result</span>
+
+<span class="cm"># 정상 로그인</span>
+<span class="va">user</span> = <span class="fn">login_safe</span>(<span class="st">"alice"</span>, <span class="st">"alice@pw"</span>)
+<span class="fn">print</span>(<span class="st">f"정상 로그인: {user}"</span>)
+
+<span class="cm"># 같은 공격 시도 — 이번엔 효과 없음!</span>
+<span class="va">attack</span> = <span class="fn">login_safe</span>(<span class="st">"admin' --"</span>, <span class="st">""</span>)
+<span class="fn">print</span>(<span class="st">f"공격 시도 : {attack}"</span>)  <span class="cm"># None → 로그인 실패 ✅</span></div>
+    </div>
+    <div class="ow">
+      <div class="oc" id="out7" style="display:none">
+        <div class="oh"><span>Out [7]</span><span style="margin-left:auto;color:var(--g)">● 실행 완료</span></div>
+        <div class="ob"><span class="om">정상 로그인: </span><span class="og">(2, 'alice', 'alice@pw', 'USER')</span>
+<span class="om">공격 시도 : </span><span class="ob2">None  ← 일치하는 계정 없음 (공격 차단 ✅)</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Safe Lab -->
+<div class="cw">
+  <div class="cg"><span class="cnt">In [8]</span><button class="rbtn ran">▶</button></div>
+  <div class="cb">
+    <div class="iz">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--g);margin-bottom:12px;letter-spacing:.5px">🛡 DEFENSE CONSOLE — login_safe() 실행</div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--mu);margin-bottom:8px">같은 공격 페이로드로 다시 시도해보세요:</div>
+      <div class="pr">
+        <span class="pc" onclick="setSf(\"admin' --\",\"\")">① admin' --</span>
+        <span class="pc" onclick="setSf(\"' OR '1'='1\",\"' OR '1'='1\")">② OR 1=1</span>
+        <span class="pc" onclick="setSf(\"' OR 1=1 --\",\"\")">③ OR 1=1 --</span>
+        <span class="pc g" onclick="setSf(\"admin\",\"secret123\")">✅ admin 정상</span>
+      </div>
+      <div class="ir" style="margin-top:14px">
+        <div class="ig"><span class="il">username</span><input class="ni" id="su" value="admin' --" oninput="liveSQ()" placeholder="공격 시도..."></div>
+        <div class="ig"><span class="il">password</span><input class="ni" id="sp2" value="" oninput="liveSQ()" placeholder="공격 시도..."></div>
+        <button class="eb s" onclick="runSf()">▶ 실행</button>
+      </div>
+      <div style="margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--mu)">내부 처리 방식 (값은 데이터로만 바인딩):</div>
+      <div class="ql" id="sql"></div>
+      <div id="sres" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== STEP 5 ====== -->
+<div class="sb" id="step5">
+  <div class="sb-num">STEP 5</div>
+  <div class="sb-ttl">정리 퀴즈</div>
+  <div class="sb-ln"></div>
+</div>
+
+<div class="md pl">
+  <h3>📝 배운 내용을 확인해봅시다</h3>
+  <p>3문제 모두 맞히면 실습 완료입니다! 틀려도 괜찮아요, 다시 시도할 수 있습니다.</p>
+</div>
+
+<div class="qz">
+  <div class="qz-q">Q1. 다음 중 SQL Injection 공격에 취약한 코드는 무엇인가요?</div>
+  <div class="qz-opts" id="q1o">
+    <div class="qz-o" onclick="chk(1,this,false)">A. <code style="color:var(--o)">cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))</code></div>
+    <div class="qz-o" onclick="chk(1,this,true)">B. <code style="color:var(--o)">cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")</code></div>
+    <div class="qz-o" onclick="chk(1,this,false)">C. <code style="color:var(--o)">cursor.execute("SELECT * FROM users WHERE id = :id", {"id": user_id})</code></div>
+    <div class="qz-o" onclick="chk(1,this,false)">D. <code style="color:var(--o)">pstmt = conn.prepareStatement("SELECT * FROM users WHERE id = ?")</code></div>
+  </div>
+  <div class="qz-fb" id="qf1"></div>
+</div>
+
+<div class="qz">
+  <div class="qz-q">Q2. Prepared Statement가 SQL Injection을 막을 수 있는 핵심 이유는?</div>
+  <div class="qz-opts" id="q2o">
+    <div class="qz-o" onclick="chk(2,this,false)">A. 입력값에서 특수문자를 자동으로 삭제하기 때문에</div>
+    <div class="qz-o" onclick="chk(2,this,false)">B. 입력값의 길이를 자동으로 제한하기 때문에</div>
+    <div class="qz-o" onclick="chk(2,this,true)">C. 쿼리의 구조(명령)와 값(데이터)을 분리해서 처리하기 때문에</div>
+    <div class="qz-o" onclick="chk(2,this,false)">D. 비밀번호를 자동으로 암호화하기 때문에</div>
+  </div>
+  <div class="qz-fb" id="qf2"></div>
+</div>
+
+<div class="qz">
+  <div class="qz-q">Q3. username에 <code style="color:var(--o)">admin' --</code>을 입력했을 때 취약한 쿼리에서 일어나는 일은?</div>
+  <div class="qz-opts" id="q3o">
+    <div class="qz-o" onclick="chk(3,this,false)">A. Python이 오류를 감지하고 실행을 차단한다</div>
+    <div class="qz-o" onclick="chk(3,this,false)">B. 비밀번호 조건이 더 엄격하게 검사된다</div>
+    <div class="qz-o" onclick="chk(3,this,true)">C. <code style="color:var(--o)">--</code> 이후가 주석 처리되어 비밀번호 조건이 통째로 무시된다</div>
+    <div class="qz-o" onclick="chk(3,this,false)">D. admin 계정은 특별 보호되어 로그인이 차단된다</div>
+  </div>
+  <div class="qz-fb" id="qf3"></div>
+</div>
+
+<div class="fin" id="fin">
+  <div class="fi">🏆</div>
+  <div class="ft">실습 완료!</div>
+  <div class="fs">sql_injection_lab.ipynb · 전 단계 수료<br>SQL Injection 원리 + Prepared Statement 방어를 학습했습니다.</div>
+</div>
+
+</div><!-- /nb -->
+
+<script>
+// ── DB
+const DB=[
+  {id:1,username:'admin', password:'secret123',role:'ADMIN'},
+  {id:2,username:'alice', password:'alice@pw', role:'USER'},
+  {id:3,username:'bbb',   password:'bbb@pw',   role:'USER'},
+];
+
+// ── Cell runner
+function runCell(n){
+  const b=document.getElementById('rb'+n);
+  if(!b) return;
+  b.classList.add('running'); b.textContent='◌';
+  setTimeout(()=>{
+    b.classList.remove('running'); b.classList.add('ran'); b.textContent='✓';
+    const o=document.getElementById('out'+n);
+    if(o){o.style.display='block';o.classList.add('anim');}
+  },550+Math.random()*350);
+}
+function runAll(){[2,7].forEach((n,i)=>setTimeout(()=>runCell(n),i*420));}
+
+// ── Steps
+function goStep(n){
+  const el=document.getElementById('step'+n);
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+  document.querySelectorAll('.s-pill').forEach((p,i)=>{
+    p.classList.remove('active','done');
+    if(i+1<n) p.classList.add('done');
+    if(i+1===n) p.classList.add('active');
+  });
+}
+
+// ── Utils
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function isInj(s){return /['";]/.test(s)||/\bor\b/i.test(s)||/--/.test(s)||/drop\b/i.test(s);}
+
+// ── Step3 query preview
+function updateQP(){
+  const u=document.getElementById('qPu').value, p=document.getElementById('qPp').value;
+  const eu=esc(u), ep=esc(p);
+  const uc=isInj(u)?`<span style="color:#f85149;font-weight:700">${eu}</span>`:`<span style="color:#a5d6ff">${eu}</span>`;
+  const pc=isInj(p)?`<span style="color:#f85149;font-weight:700">${ep}</span>`:`<span style="color:#a5d6ff">${ep}</span>`;
+  document.getElementById('qPrev').innerHTML=
+    `<span style="color:#ff7b72">SELECT</span> * <span style="color:#ff7b72">FROM</span> users\n<span style="color:#ff7b72">WHERE</span> username='${uc}'\n  <span style="color:#ff7b72">AND</span> password='${pc}'`;
+}
+updateQP();
+
+// ── Challenge state
+let cSolved={1:false,2:false,3:false};
+function toggleHint(id){const el=document.getElementById(id);el.style.display=el.style.display==='none'?'block':'none';}
+function setBadge(n,solved){
+  const b=document.getElementById('c'+n+'-badge');
+  if(!b) return;
+  if(solved){b.textContent='해결 ✅';b.style.borderColor='var(--g)';b.style.color='var(--g)';b.style.background='rgba(63,185,80,.08)';}
+}
+function checkAllSolved(){
+  if(cSolved[1]&&cSolved[2]&&cSolved[3]){
+    const sb=document.getElementById('score-board');if(sb)sb.style.display='flex';
+    document.getElementById('sp3').classList.add('done');
+  }
+}
+
+// Challenge 1 — comment bypass
+function c1live(){
+  const u=esc(document.getElementById('c1u').value);
+  const p=esc(document.getElementById('c1p').value);
+  const ul=document.getElementById('c1-u-live'), pl=document.getElementById('c1-p-live');
+  if(ul) ul.innerHTML=isInj(document.getElementById('c1u').value)?`<span style="color:#f85149;font-weight:700">${u}</span>`:`<span style="color:#a5d6ff">${u}</span>`;
+  if(pl) pl.innerHTML=`<span style="color:#a5d6ff">${p}</span>`;
+}
+function solveC1(){
+  const u=document.getElementById('c1u').value;
+  const el=document.getElementById('c1res');
+  // MySQL 주석 규칙: # 또는 -- (뒤에 반드시 공백 한 칸)
+  const hasValidComment = u.includes('#') || u.includes('-- ');
+  const matchedUser = DB.find(user => u.toLowerCase().startsWith(user.username.toLowerCase() + "'"));
+  const ok = matchedUser && hasValidComment;
+  if(ok){
+    cSolved[1]=true; setBadge(1,true);
+    document.querySelectorAll('#dbTable tbody tr').forEach(r=>{r.classList.add('hl');setTimeout(()=>r.classList.remove('hl'),1800);});
+    el.innerHTML=`<div class="anim" style="display:flex;flex-direction:column;gap:10px;">
+<div class="res-v">
+<span style="color:#f85149;font-weight:700;font-size:13px">🎉 Challenge 1 클리어! (${matchedUser.username} 권한 획득)</span><br><br>
+<span style="color:#e3b341">공격 분석:</span>  username='<span style="color:#f85149">${esc(u)}</span>'<br>
+→ <code style="color:#f85149">'</code> 로 문자열 닫음 → <code style="color:#484f58">${u.includes('#')?'#':'-- '}</code> 이후 주석처리<br>
+→ password 검증 로직이 무력화됨
+</div>
+<div style="background:rgba(248,81,73,.05);border:1px solid rgba(248,81,73,.2);border-radius:8px;padding:14px 16px;">
+  <div style="font-family:var(--mono);font-size:11px;color:#e3b341;font-weight:600;margin-bottom:10px;letter-spacing:.5px">📤 DB 반환 결과 (Session 획득)</div>
+  <table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;">
+    <thead>
+      <tr>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">id</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">username</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">role</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="background:rgba(248,81,73,.08)">
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#c9d1d9">${matchedUser.id}</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#c9d1d9">${matchedUser.username}</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#f85149;font-weight:600">${matchedUser.role}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+</div>`;
+    checkAllSolved();
+  } else {
+    let failMsg = "존재하는 계정(admin, alice, bbb)을 지정하고 뒤를 주석 처리해보세요.";
+    if (u.includes('--') && !u.includes('-- ')) {
+      failMsg = "<strong>MySQL 주의:</strong> <code style='color:var(--r)'>--</code> 뒤에는 반드시 <strong>공백(Space) 한 칸</strong>이 있어야 주석으로 처리됩니다! (예: <code style='background:rgba(255,255,255,0.1); padding: 0 4px;'>admin'-- </code> ← 끝에 공백 포함)";
+    }
+    el.innerHTML=`<div class="res-y anim"><span style="color:#e3b341">❌ 실패</span> — ${failMsg}</div>`;
+  }
+}
+
+// Challenge 2 — OR bypass
+function c2live(){
+  const p=esc(document.getElementById('c2p').value);
+  const pl=document.getElementById('c2-p-live');
+  if(pl) pl.innerHTML=isInj(document.getElementById('c2p').value)?`<span style="color:#f85149;font-weight:700">${p}</span>`:`<span style="color:#a5d6ff">${p}</span>`;
+}
+function solveC2(){
+  const p=document.getElementById('c2p').value;
+  const el=document.getElementById('c2res');
+  const ok=p.toLowerCase().includes("' or '1'='1")||p.toLowerCase().includes("' or 1=1");
+  if(ok){
+    cSolved[2]=true; setBadge(2,true);
+    document.querySelectorAll('#dbTable tbody tr').forEach(r=>{r.classList.add('hl');setTimeout(()=>r.classList.remove('hl'),2000);});
+    el.innerHTML=`<div class="anim" style="display:flex;flex-direction:column;gap:10px;">
+<div class="res-v">
+<span style="color:#f85149;font-weight:700;font-size:13px">🎉 Challenge 2 클리어!</span><br><br>
+<span style="color:#e3b341">분석:</span>  password='<span style="color:#f85149">${esc(p)}</span>'<br>
+→ OR 조건이 항상 <span style="color:#f85149">TRUE</span> → WHERE절 무력화
+</div>
+<div style="background:rgba(248,81,73,.05);border:1px solid rgba(248,81,73,.2);border-radius:8px;padding:14px 16px;">
+  <div style="font-family:var(--mono);font-size:11px;color:#e3b341;font-weight:600;margin-bottom:10px;letter-spacing:.5px">📤 DB에 실제로 반환된 결과 (공격자에게 노출)</div>
+  <table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;">
+    <thead>
+      <tr>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">id</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">username</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">password</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">role</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${DB.map(u => `
+      <tr style="background:rgba(248,81,73,.08)">
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#c9d1d9">${u.id}</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#c9d1d9">${u.username}</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#c9d1d9">${u.password}</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:${u.role==='ADMIN'?'#f85149':'#c9d1d9'};font-weight:${u.role==='ADMIN'?'600':'normal'}">${u.role}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>
+  <div style="font-family:var(--mono);font-size:11px;color:#6e7681;margin-top:10px;line-height:1.8">
+    <span style="color:#d2a8ff">→ 모든 사용자 정보가 노출됨!</span>
+  </div>
+</div>
+</div>`;
+    checkAllSolved();
+  } else {
+    el.innerHTML=`<div class="res-y anim"><span style="color:#e3b341">❌ 실패</span> — 항상 참이 되는 OR 조건을 만들어보세요.</div>`;
+  }
+}
+
+// Challenge 3 — UNION SELECT
+function c3live(){
+  const u=esc(document.getElementById('c3u').value);
+  const ul=document.getElementById('c3-u-live');
+  if(ul) ul.innerHTML=isInj(document.getElementById('c3u').value)?`<span style="color:#f85149;font-weight:700">${u}</span>`:`<span style="color:#a5d6ff">${u}</span>`;
+}
+function solveC3(){
+  const u=document.getElementById('c3u').value;
+  const el=document.getElementById('c3res');
+  const uLower = u.toLowerCase();
+  const isVersionFunc = uLower.includes("version()");
+  const ok = uLower.includes("union select") && (uLower.includes("db_version") || isVersionFunc);
+
+  if(ok){
+    cSolved[3]=true; setBadge(3,true);
+    const displayVal = isVersionFunc ? "8.0.35" : "db_version";
+    el.innerHTML=`<div class="anim" style="display:flex;flex-direction:column;gap:10px;">
+
+<!-- 쿼리 분석 블록 -->
+<div style="background:rgba(248,81,73,.07);border:1px solid rgba(248,81,73,.3);border-radius:8px;padding:14px 16px;font-family:var(--mono);font-size:12px;line-height:2;">
+<span style="color:#f85149;font-weight:700;font-size:13px">🎉 Challenge 3 클리어! — UNION SELECT 인젝션 성공</span>
+
+<span style="color:#e3b341">[ 쿼리 분석 ]</span>
+<span style="color:#ff7b72">SELECT</span> * <span style="color:#ff7b72">FROM</span> users <span style="color:#ff7b72">WHERE</span> username='<span style="color:#f85149;font-weight:700">${esc(u)}</span>'
+  <span style="color:#ff7b72">AND</span> password=''
+
+<span style="color:#484f58;font-style:italic">↑ 원본 쿼리가 FALSE가 되어 0행 반환</span>
+<span style="color:#484f58;font-style:italic">↓ UNION으로 아래 쿼리 결과가 덧붙여짐</span>
+
+<span style="color:#ff7b72">UNION</span>
+<span style="color:#ff7b72">SELECT</span> <span style="color:#d2a8ff">${isVersionFunc ? 'VERSION()' : "'db_version'"}</span>, <span style="color:#6e7681">null</span>, <span style="color:#6e7681">null</span>, <span style="color:#6e7681">null</span> <span style="color:#484f58">#</span>
+
+<span style="color:#484f58;font-style:italic">컬럼 수(4개)를 맞춰야 UNION이 작동함 — null로 나머지 채움</span>
+</div>
+
+<!-- 탈취 데이터 테이블 -->
+<div style="background:rgba(248,81,73,.05);border:1px solid rgba(248,81,73,.2);border-radius:8px;padding:14px 16px;">
+  <div style="font-family:var(--mono);font-size:11px;color:#e3b341;font-weight:600;margin-bottom:10px;letter-spacing:.5px">📤 DB에 실제로 반환된 결과 (공격자에게 노출)</div>
+  <table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;">
+    <thead>
+      <tr>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">id</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">username</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">password</th>
+        <th style="background:#1c2128;color:#6e7681;padding:6px 12px;text-align:left;border-bottom:1px solid #30363d;font-size:10px;letter-spacing:.5px">role</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="background:rgba(210,168,255,.08)">
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#d2a8ff;font-weight:700">${displayVal}</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#484f58">NULL</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#484f58">NULL</td>
+        <td style="padding:7px 12px;border-bottom:1px solid #21262d;color:#484f58">NULL</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="font-family:var(--mono);font-size:11px;color:#6e7681;margin-top:10px;line-height:1.8">
+    <span style="color:#d2a8ff">↑ 공격자가 삽입한 값이 결과에 나타남</span><br>
+    실제 공격에선 이 자리에 다음 값들이 들어옵니다:<br>
+    &nbsp;&nbsp;<span style="color:#f85149">VERSION()</span> — DB 버전 정보 (MySQL)<br>
+    &nbsp;&nbsp;<span style="color:#f85149">TABLE_NAME FROM information_schema.tables</span> — 테이블 목록<br>
+    &nbsp;&nbsp;<span style="color:#f85149">password FROM users</span> — 다른 테이블 비밀번호 해시
+  </div>
+</div>
+
+</div>`;
+    checkAllSolved();
+  } else {
+    el.innerHTML=`<div class="res-y anim"><span style="color:#e3b341">❌ 실패</span> — UNION SELECT 구문에 'VERSION()' 또는 'db_version'을 포함시켜 보세요.</div>`;
+  }
+}
+
+// ── Safe lab
+function setSf(u,p){document.getElementById('su').value=u;document.getElementById('sp2').value=p;liveSQ();document.getElementById('sres').innerHTML='';}
+function liveSQ(){
+  const u=document.getElementById('su').value, p=document.getElementById('sp2').value;
+  const eu=esc(u), ep=esc(p);
+  const inj=isInj(u)||isInj(p);
+  const note=inj?`  <span style="color:#484f58;font-style:italic">← 특수문자 포함 → but 문자열 데이터로만 처리</span>`:``;
+  document.getElementById('sql').innerHTML=
+    `<span style="color:#ff7b72">SELECT</span> * <span style="color:#ff7b72">FROM</span> users\n<span style="color:#ff7b72">WHERE</span> username = <span style="color:#3fb950;font-weight:700">?</span>  ← 바인딩: <span style="color:#a5d6ff">"${eu}"</span>${note}\n  <span style="color:#ff7b72">AND</span> password = <span style="color:#3fb950;font-weight:700">?</span>  ← 바인딩: <span style="color:#a5d6ff">"${ep}"</span>`;
+}
+liveSQ();
+
+function runSf(){
+  const u=document.getElementById('su').value, p=document.getElementById('sp2').value;
+  const el=document.getElementById('sres');
+  const inj=isInj(u)||isInj(p);
+  if(inj){
+    el.innerHTML=`<div class="res-g anim"><span style="color:#3fb950;font-weight:700">🛡 공격 차단 완료!</span>
+
+<span style="color:#6e7681">입력값: "${esc(u)}"</span>
+<span style="color:#6e7681">→ SQL로 해석되지 않고 <span style="color:#a5d6ff">문자열 데이터</span>로만 전달됨</span>
+<span style="color:#6e7681">→ username = '${esc(u)}' 인 계정 없음 → 로그인 실패</span>
+
+<span style="color:#3fb950">✅ Prepared Statement가 공격을 무력화했습니다</span></div>`;
+    markStepsDone();
+  } else {
+    const found=DB.find(x=>x.username===u&&x.password===p);
+    if(found){
+      el.innerHTML=`<div class="res-g anim"><span style="color:#3fb950">✅ 정상 로그인 성공</span>  →  ${found.username} / ${found.role}<br><span style="color:#6e7681">Prepared Statement로 안전하게 처리됨</span></div>`;
+    } else {
+      el.innerHTML=`<div class="res-y anim"><span style="color:#e3b341">❌ 로그인 실패</span>  —  일치하는 계정 없음 (정상 처리)</div>`;
+    }
+  }
+}
+
+function markStepsDone(){
+  for(let i=1;i<=4;i++){const s=document.getElementById('sp'+i);if(s){s.classList.remove('active');s.classList.add('done');}}
+  const s5=document.getElementById('sp5');if(s5){s5.classList.add('active');}
+}
+
+// ── Quiz
+let qDone={1:false,2:false,3:false}, qScore=0;
+const qFB={
+  1:{ok:'정답! ✅',msg:'B는 f-string으로 user_id를 직접 쿼리에 붙이는 방식입니다. 숫자형이라도 이 패턴 자체가 위험한 습관입니다.',c:'var(--g)',res:'<br><div style="margin-top:8px;background:rgba(248,81,73,.05);border:1px solid rgba(248,81,73,.2);padding:10px 14px;border-radius:6px;line-height:1.6;color:var(--tx);font-size:12px"><span style="color:#f85149;font-weight:600;font-size:11px">💡 취약점 공격 시 데이터 결과 예측</span><br><span style="color:#e3b341">입력 예:</span> <code style="color:var(--o)">1 OR 1=1</code><br><span style="color:#e3b341">반환 데이터:</span> 조건이 항상 참이 되어 <strong>모든 사용자 데이터 전체</strong>가 노출됨</div>'},
+  2:{ok:'정답! ✅',msg:'핵심은 "구조와 데이터의 분리"입니다. 특수문자 제거(A)는 불완전하고, 길이 제한(B)은 우회 가능합니다.',c:'var(--g)',res:'<br><div style="margin-top:8px;background:rgba(63,185,80,.05);border:1px solid rgba(63,185,80,.2);padding:10px 14px;border-radius:6px;line-height:1.6;color:var(--tx);font-size:12px"><span style="color:#3fb950;font-weight:600;font-size:11px">💡 방어 적용 시 데이터 결과 예측</span><br><span style="color:#e3b341">입력 예:</span> <code style="color:var(--o)">admin\' --</code><br><span style="color:#e3b341">반환 데이터:</span> 입력값 전체가 아이디 검색 문자열로 취급되어 일치하는 값이 없으므로 <strong>반환 데이터 없음 (None)</strong></div>'},
+  3:{ok:'정답! ✅',msg:`admin' -- 에서 ' 는 username 값을 닫고, -- 는 그 이후를 주석 처리합니다. AND password 조건이 통째로 사라집니다.`,c:'var(--g)',res:'<br><div style="margin-top:8px;background:rgba(210,168,255,.07);border:1px solid rgba(210,168,255,.2);padding:10px 14px;border-radius:6px;line-height:1.6;color:var(--tx);font-size:12px"><span style="color:#d2a8ff;font-weight:600;font-size:11px">💡 인증 우회 시 노출되는 데이터 결과 예측</span><br><span style="color:#e3b341">실행 상태:</span> <code style="color:var(--o)">WHERE username=\'admin\'</code> 조건만 실행됨<br><span style="color:#e3b341">반환 데이터:</span> 비밀번호 검증 없이 <strong>(1, \'admin\', \'secret123\', \'ADMIN\')</strong> 사용자 정보 1건이 탈취됨</div>'},
+};
+function chk(n,el,ok){
+  if(qDone[n]) return;
+  qDone[n]=true;
+  document.querySelectorAll('#q'+n+'o .qz-o').forEach(o=>o.style.cursor='default');
+  const fb=document.getElementById('qf'+n);
+  if(ok){
+    el.classList.add('correct'); qScore++;
+    const f=qFB[n];
+    fb.innerHTML=`<span style="color:${f.c};font-weight:600">${f.ok}</span> <span style="color:var(--mu)">${f.msg}</span>${f.res||''}`;
+    fb.classList.add('show');
+    if(qScore===3){
+      document.getElementById('sp5')?.classList.add('done');
+      setTimeout(()=>{const fin=document.getElementById('fin');fin.classList.add('show','anim');},500);
+    }
+  } else {
+    el.classList.add('wrong');
+    fb.innerHTML=`<span style="color:var(--r)">오답 ❌</span> — <span style="color:var(--mu)">위 실습 내용을 다시 확인해보세요! 🔍</span>`;
+    fb.classList.add('show');
+    setTimeout(()=>{
+      qDone[n]=false;
+      document.querySelectorAll('#q'+n+'o .qz-o').forEach(o=>{o.style.cursor='pointer';if(o!==el){o.classList.remove('wrong','correct');}});
+    },1500);
+  }
+}
+
+// password blur toggle
+document.querySelectorAll('.rpas').forEach(td=>{
+  td.addEventListener('click',()=>{td.style.filter=td.style.filter?'':'blur(4px)';});
+});
+
+// Auto-start (Back to Step 1 to show DB Table first)
+window.onload = () => {
+  const step1 = document.getElementById('step1');
+  if(step1) step1.scrollIntoView({behavior:'smooth',block:'start'});
+};
+</script>
+</body>
+</html>
